@@ -1,0 +1,50 @@
+import  mongoose  from 'mongoose' ;
+
+// ─────────────────────────────────────────────────────────
+// One document per active session/device.
+// We store a SHA-256 hash of the refresh token — never the raw value.
+//
+// Sliding expiry: every time this token is rotated, `expiresAt` is
+// pushed forward by another 7 days. As long as the user keeps using
+// the app within any 7-day window, they are never forced to re-login.
+// If they go fully inactive past `expiresAt`, MongoDB's TTL index
+// deletes the doc automatically and the next refresh attempt fails
+// (because no matching doc is found) → forces re-login.
+// ─────────────────────────────────────────────────────────
+const refreshTokenSchema = new mongoose.Schema({
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  tokenHash: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+  // Optional context, useful if you ever want a "manage sessions" UI
+  userAgent: {
+    type: String,
+    default: null,
+  },
+  ip: {
+    type: String,
+    default: null,
+  },
+  expiresAt: {
+    type: Date,
+    required: true,
+  },
+}, {
+  timestamps: true,
+});
+
+// Fast lookup by user (used for logoutAll)
+refreshTokenSchema.index({ user: 1 });
+
+// TTL index — MongoDB auto-deletes the doc once expiresAt passes.
+// expireAfterSeconds: 0 means "delete exactly at the time stored in the field".
+refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+const RefreshToken = mongoose.model('RefreshToken', refreshTokenSchema);
+export default RefreshToken;
