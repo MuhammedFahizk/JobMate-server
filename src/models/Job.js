@@ -70,7 +70,23 @@ const jobSchema = new mongoose.Schema(
       required: [true, 'WhatsApp number is required for applications'],
       trim: true,
     },
+    requiredSkills: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (arr) => arr.length <= 20,
+        message: 'Maximum 20 skills allowed',
+      },
+    },
 
+    keyResponsibilities: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (arr) => arr.length <= 30,
+        message: 'Maximum 30 responsibilities allowed',
+      },
+    },
     isActive: {
       type: Boolean,
       default: true,

@@ -18,6 +18,7 @@ router.patch('/:jobId/whatsapp-click', protect, restrictTo('candidate'), appCont
 // ── Admin only ────────────────────────────────────────────
 router.use(protect, restrictTo('admin'));
 router.get('/admin/all', jobController.getAllJobsAdmin);
+router.get('/admin/:slug', jobController.getJobBySlugAdmin);
 router.post('/', createJobRules, validate, jobController.createJob);
 router.patch('/:id', updateJobRules, validate, jobController.updateJob);
 router.delete('/:id', jobController.deleteJob);
