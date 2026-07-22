@@ -7,21 +7,23 @@ import jobService from '../sercives/job.service.js';
 export const getJobs = catchAsync(async (req, res) => {
   const features = new APIFeatures(Job.find({ isActive: true }), req.query)
     .filter()
-    .search(['title', 'company', 'location'])
-    .sort()
-    .paginate();
+    .search(['title', 'company', 'location']);
 
-  const [jobs, total] = await Promise.all([
-    features.query.select('-createdBy').lean(),
-    Job.countDocuments({ isActive: true }),
-  ]);
+  const allJobs = await jobService.getJobsWithSmartOrdering(req.user, features.query);
+  const total = allJobs.length;
+
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50);
+  const skip = (page - 1) * limit;
+
+  const jobs = allJobs.slice(skip, skip + limit);
 
   res.status(200).json({
     status: 'success',
     results: jobs.length,
     total,
-    page: features.page,
-    limit: features.limit,
+    page,
+    limit,
     data: { jobs },
   });
 });
@@ -120,5 +122,18 @@ export const getJobBySlugAdmin = catchAsync(async (req, res, next) => {
   res.status(200).json({
     status: 'success',
     data: { job },
+  });
+});
+
+export const getLatestJobs = catchAsync(async (req, res) => {
+  const limit = 6;
+  const jobs = await jobService.getRecommendedJobs(req.user, limit);
+
+  res.status(200).json({
+    status: "success",
+    results: jobs.length,
+    data: {
+      jobs,
+    },
   });
 });

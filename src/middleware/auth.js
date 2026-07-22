@@ -58,3 +58,33 @@ export const restrictTo = (...roles) => {
     next();
   };
 };
+
+/**
+ * optionalAuth — checks for a token and sets req.user if valid,
+ * but proceeds without error if missing or invalid.
+ */
+export const optionalAuth = catchAsync(async (req, res, next) => {
+  let token;
+  if (req.headers.authorization?.startsWith('Bearer ')) {
+    token = req.headers.authorization.split(' ')[1];
+  }
+
+  if (!token) return next();
+
+  let decoded;
+  try {
+    decoded = await verifyAccessToken(token);
+  } catch (err) {
+    return next();
+  }
+
+  if (decoded.type !== 'access') return next();
+
+  const currentUser = await User.findById(decoded.id).select('+isActive');
+  if (!currentUser || !currentUser.isActive) return next();
+
+  if (currentUser.changedPasswordAfter(decoded.iat)) return next();
+
+  req.user = currentUser;
+  next();
+});

@@ -1,14 +1,15 @@
 import express from 'express';
 import * as jobController from '../controllers/jobController.js';
 import * as appController from '../controllers/applicationController.js';
-import { protect, restrictTo } from '../middleware/auth.js';
+import { protect, restrictTo, optionalAuth } from '../middleware/auth.js';
 import { createJobRules, updateJobRules } from '../validators/job.validators.js';
 import { validate } from '../validators/auth.validators.js';
 
 const router = express.Router();
 
 // ── Public ────────────────────────────────────────────────
-router.get('/', jobController.getJobs);
+router.get('/latest', optionalAuth, jobController.getLatestJobs);
+router.get('/', optionalAuth, jobController.getJobs);
 router.get('/:id', jobController.getJob);
 
 // ── Candidate: apply ──────────────────────────────────────
