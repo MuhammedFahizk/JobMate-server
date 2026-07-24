@@ -51,14 +51,15 @@ export const getDashboardStats = catchAsync(async (req, res) => {
 });
 
 export const getCandidates = catchAsync(async (req, res) => {
-  const features = new APIFeatures(User.find({ role: 'candidate' }), req.query)
+  const query = User.find({ role: 'candidate' }).setOptions({ withInactive: true });
+  const features = new APIFeatures(query, req.query)
     .search(['name', 'email'])
     .sort()
     .paginate();
 
   const [candidates, total] = await Promise.all([
-    features.query.select('name email phone location skills experience category avatarUrl createdAt').lean(),
-    User.countDocuments({ role: 'candidate' }),
+    features.query.select('name email phone location skills experience category avatarUrl isVerified paymentStatus isActive createdAt').lean(),
+    User.countDocuments({ role: 'candidate' }).setOptions({ withInactive: true }),
   ]);
 
   res.status(200).json({
@@ -72,7 +73,8 @@ export const getCandidates = catchAsync(async (req, res) => {
 export const getCandidate = catchAsync(async (req, res, next) => {
   const [candidate, applications] = await Promise.all([
     User.findOne({ _id: req.params.id, role: 'candidate' })
-      .select('name email phone location skills experience category bio avatarUrl resumeLink createdAt'),
+      .setOptions({ withInactive: true })
+      .select('name email phone location skills experience category bio avatarUrl resumeLink isVerified paymentStatus isActive createdAt'),
     Application.find({ candidate: req.params.id })
       .populate('job', 'title company location')
       .sort('-createdAt')
@@ -95,4 +97,34 @@ export const deactivateCandidate = catchAsync(async (req, res, next) => {
   );
   if (!user) return next(new AppError('Candidate not found.', 404));
   res.status(204).json({ status: 'success', data: null });
+});
+
+export const updateCandidateStatus = catchAsync(async (req, res, next) => {
+  const { isVerified, paymentStatus, isActive } = req.body;
+  const updateData = {};
+
+  if (isVerified !== undefined) updateData.isVerified = isVerified;
+  if (isActive !== undefined) updateData.isActive = isActive;
+  if (paymentStatus !== undefined) {
+    updateData.paymentStatus = paymentStatus;
+    if (paymentStatus === 'paid') {
+      updateData.isVerified = true;
+    } else if (paymentStatus === 'unpaid') {
+      updateData.isVerified = false;
+    }
+  }
+
+  const user = await User.findOneAndUpdate(
+    { _id: req.params.id, role: 'candidate' },
+    updateData,
+    { new: true, runValidators: true }
+  ).setOptions({ withInactive: true })
+   .select('name email phone location skills experience category bio avatarUrl resumeLink isVerified paymentStatus isActive createdAt');
+
+  if (!user) return next(new AppError('Candidate not found.', 404));
+
+  res.status(200).json({
+    status: 'success',
+    data: { candidate: user },
+  });
 });

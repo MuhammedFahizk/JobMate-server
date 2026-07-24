@@ -58,6 +58,15 @@ const userSchema = new mongoose.Schema(
     },
 
     // ── Candidate-specific ────────────────────────────────
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['unpaid', 'paid'],
+      default: 'unpaid',
+    },
     location: {
       type: String,
       trim: true,
@@ -124,6 +133,9 @@ userSchema.pre('save', function (next) {
 
 // ── Query middleware: exclude inactive users ──────────────
 userSchema.pre(/^find/, function (next) {
+  if (this.getOptions().withInactive) {
+    return next();
+  }
   this.find({ isActive: { $ne: false } });
   next();
 });
