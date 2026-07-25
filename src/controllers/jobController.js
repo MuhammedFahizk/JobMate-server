@@ -5,9 +5,24 @@ import APIFeatures from '../utils/apiFeatures.js';
 import jobService from '../sercives/job.service.js';
 
 export const getJobs = catchAsync(async (req, res) => {
-  const features = new APIFeatures(Job.find({ isActive: true }), req.query)
+  const { location, keyword, ...restQuery } = req.query;
+
+  const features = new APIFeatures(Job.find({ isActive: true }), { ...restQuery, keyword })
     .filter()
-    .search(['title', 'company', 'location']);
+    .search([
+      'title',
+      'company',
+      'category',
+      'tags',
+      'requiredSkills',
+      'description'
+    ]);
+
+  if (location) {
+    features.query = features.query.find({
+      location: { $regex: location, $options: 'i' },
+    });
+  }
 
   const allJobs = await jobService.getJobsWithSmartOrdering(req.user, features.query);
   const total = allJobs.length;

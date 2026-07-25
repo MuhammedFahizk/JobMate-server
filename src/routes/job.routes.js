@@ -14,7 +14,6 @@ router.get('/:id', jobController.getJob);
 
 // ── Candidate: apply ──────────────────────────────────────
 router.post('/:jobId/apply', protect, restrictTo('candidate'), appController.applyToJob);
-router.patch('/:jobId/whatsapp-click', protect, restrictTo('candidate'), appController.trackWhatsApp);
 
 // ── Admin only ────────────────────────────────────────────
 router.use(protect, restrictTo('admin'));

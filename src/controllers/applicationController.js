@@ -1,30 +1,62 @@
 import Application from '../models/Application.js';
 import Job from '../models/Job.js';
+import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import APIFeatures from '../utils/apiFeatures.js';
 
 export const applyToJob = catchAsync(async (req, res, next) => {
+  // ── 1. Check job is active ─────────────────────────────────────────
   const job = await Job.findOne({ _id: req.params.jobId, isActive: true });
   if (!job) return next(new AppError('Job not found or no longer active.', 404));
 
+  // ── 2. Check candidate account status ──────────────────────────────
+  const candidate = await User.findById(req.user.id)
+    .setOptions({ withInactive: true })
+    .select('isActive paymentStatus');
+
+  if (!candidate || candidate.isActive === false) {
+    return res.status(403).json({
+      status: 'fail',
+      code: 'ACCOUNT_INACTIVE',
+      message: 'Your account has been deactivated. Please contact support.',
+    });
+  }
+
+  if (candidate.paymentStatus !== 'paid') {
+    return res.status(402).json({
+      status: 'fail',
+      code: 'PAYMENT_REQUIRED',
+      message: 'Upgrade your account to apply for jobs.',
+    });
+  }
+
+  // ── 3. Prevent duplicate — if already applied, return 200 so WhatsApp still opens ──
+  const existing = await Application.findOne({
+    job: req.params.jobId,
+    candidate: req.user.id,
+  });
+
+  if (existing) {
+    return res.status(200).json({
+      status: 'success',
+      code: 'ALREADY_APPLIED',
+      data: { application: existing },
+    });
+  }
+
+  // ── 4. Create application ──────────────────────────────────────────
   const application = await Application.create({
     job: req.params.jobId,
     candidate: req.user.id,
   });
 
-  Job.findByIdAndUpdate(req.params.jobId, { $inc: { applicationCount: 1 } }).exec();
+  Job.findByIdAndUpdate(req.params.jobId, { $inc: { applicantCount: 1 } }).exec();
 
   res.status(201).json({ status: 'success', data: { application } });
 });
 
-export const trackWhatsApp = catchAsync(async (req, res, next) => {
-  await Application.findOneAndUpdate(
-    { job: req.params.jobId, candidate: req.user.id },
-    { whatsappClicked: true, whatsappClickedAt: new Date() }
-  );
-  res.status(200).json({ status: 'success' });
-});
+
 
 export const getMyApplications = catchAsync(async (req, res) => {
   const applications = await Application.find({ candidate: req.user.id })
