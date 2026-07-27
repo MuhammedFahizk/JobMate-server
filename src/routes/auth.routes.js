@@ -5,6 +5,7 @@ import { authLimiter, refreshLimiter } from '../middleware/rateLimiter.js';
 import {
   registerRules,
   loginRules,
+  forgotPasswordRules,
   updatePasswordRules,
   validate,
 } from '../validators/auth.validators.js';
@@ -14,9 +15,10 @@ const router = express.Router();
 // ── Public ────────────────────────────────────────────────
 router.post('/register', authLimiter, registerRules, validate, authController.register);
 router.post('/login', authLimiter, loginRules, validate, authController.login);
+router.post('/forgot-password', authLimiter, forgotPasswordRules, validate, authController.forgotPassword);
 router.post('/refresh', refreshLimiter, authController.refresh);
 router.post('/logout', authController.logout);
-+router.post('/admin/login', authLimiter, loginRules, validate, authController.adminLogin);
+router.post('/admin/login', authLimiter, loginRules, validate, authController.adminLogin);
 
 // ── Protected ─────────────────────────────────────────────
 router.use(protect);

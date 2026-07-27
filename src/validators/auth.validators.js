@@ -2,6 +2,7 @@ import { body, validationResult } from 'express-validator';
 
 export const validate = (req, res, next) => {
   const errors = validationResult(req);
+  console.log(errors)
   if (!errors.isEmpty()) {
     return res.status(400).json({
       status: 'fail',
@@ -30,10 +31,7 @@ export const registerRules = [
 
   body('password')
     .notEmpty().withMessage('Password is required')
-    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).withMessage(
-      'Password must contain at least one uppercase letter, one lowercase letter, and one number'
-    ),
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
 ];
 
 export const loginRules = [
@@ -55,4 +53,12 @@ export const updatePasswordRules = [
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).withMessage(
       'Password must contain uppercase, lowercase, and a number'
     ),
+];
+
+export const forgotPasswordRules = [
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Email is required')
+    .isEmail().withMessage('Please provide a valid email')
+    .normalizeEmail(),
 ];

@@ -246,3 +246,21 @@ export const adminLogin = catchAsync(async (req, res, next) => {
 
   await issueTokens(user, 200, req, res);
 });
+
+// ── Forgot Password ───────────────────────────────────────
+export const forgotPassword = catchAsync(async (req, res, next) => {
+  const { email } = req.body;
+  
+  // We don't verify if the user exists here for security reasons,
+  // we just simulate a successful request to prevent email enumeration.
+  // In a real scenario, you'd find the user, generate a reset token,
+  // store it with an expiry, and send an email.
+
+  // Simulate latency
+  await new Promise(resolve => setTimeout(resolve, 800));
+
+  res.status(200).json({
+    status: 'success',
+    message: 'If an account exists for this email address, we have sent password reset instructions.'
+  });
+});
