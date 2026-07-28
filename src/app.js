@@ -17,7 +17,8 @@ import jobRoutes from './routes/job.routes.js';
 import applicationRoutes from './routes/application.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
 import adminRoutes from './routes/admin.routes.js';
-
+import testimonialAdminRoutes from './routes/testimonial.admin.routes.js'
+import testimonialRoutes from './routes/testimonial.routes.js'
 const app = express();
 
 // ── Security headers (must be first) ─────────────────────
@@ -82,6 +83,9 @@ app.use('/api/v1/jobs', jobRoutes);
 app.use('/api/v1/applications', applicationRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/testimonials/admin', testimonialAdminRoutes);
+app.use('/api/v1/testimonials/', testimonialRoutes);
+
 
 // ── 404 handler ───────────────────────────────────────────
 app.all('*', (req, res, next) => {
