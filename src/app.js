@@ -19,6 +19,8 @@ import uploadRoutes from './routes/upload.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import testimonialAdminRoutes from './routes/testimonial.admin.routes.js'
 import testimonialRoutes from './routes/testimonial.routes.js'
+import contactAdminRoutes from './routes/contact.admin.routes.js'
+import contactRoutes from './routes/contact.routes.js'
 const app = express();
 
 // ── Security headers (must be first) ─────────────────────
@@ -85,6 +87,8 @@ app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/testimonials/admin', testimonialAdminRoutes);
 app.use('/api/v1/testimonials/', testimonialRoutes);
+app.use('/api/v1/contacts/admin', contactAdminRoutes);
+app.use('/api/v1/contact', contactRoutes);
 
 
 // ── 404 handler ───────────────────────────────────────────

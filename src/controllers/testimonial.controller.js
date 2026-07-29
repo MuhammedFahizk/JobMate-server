@@ -1,14 +1,8 @@
 import { testimonialService } from "../sercives/2testimonial.service.js";
+import { sendSuccess } from "../utils/apiResponse.js";
 
 
 
-export function sendSuccess(res, data, message = 'Success', status = 200) {
-    return res.status(status).json({ success: true, message, data });
-}
-
-export function sendError(res, message = 'Something went wrong', status = 500, data = null) {
-    return res.status(status).json({ success: false, message, data });
-}
 
 
 // Validation already ran in the route chain (express-validator + validate
