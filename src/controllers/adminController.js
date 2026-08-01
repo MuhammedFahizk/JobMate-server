@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import Job from '../models/Job.js';
 import Application from '../models/Application.js';
+import { Contact } from '../models/Contact.model.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import APIFeatures from '../utils/apiFeatures.js';
@@ -9,6 +10,11 @@ export const getDashboardStats = catchAsync(async (req, res) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  const oneYearAgo = new Date();
+  oneYearAgo.setMonth(oneYearAgo.getMonth() - 11);
+  oneYearAgo.setDate(1);
+  oneYearAgo.setHours(0, 0, 0, 0);
+
   const [
     totalCandidates,
     totalJobs,
@@ -16,7 +22,11 @@ export const getDashboardStats = catchAsync(async (req, res) => {
     totalApplications,
     todayApplications,
     placedCount,
+    unhandledContactsCount,
     recentApplications,
+    recentContacts,
+    applicationsByMonth,
+    candidatesByMonth
   ] = await Promise.all([
     User.countDocuments({ role: 'candidate' }),
     Job.countDocuments(),
@@ -24,13 +34,56 @@ export const getDashboardStats = catchAsync(async (req, res) => {
     Application.countDocuments(),
     Application.countDocuments({ createdAt: { $gte: today } }),
     Application.countDocuments({ status: 'placed' }),
+    Contact.countDocuments({ handled: false }),
     Application.find()
       .sort('-createdAt')
       .limit(5)
       .populate('candidate', 'name avatarUrl')
       .populate('job', 'title company')
       .lean(),
+    Contact.find({ handled: false })
+      .sort('-createdAt')
+      .limit(5)
+      .lean(),
+    Application.aggregate([
+      { $match: { createdAt: { $gte: oneYearAgo } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    User.aggregate([
+      { $match: { role: 'candidate', createdAt: { $gte: oneYearAgo } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
   ]);
+
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  
+  // Format monthly stats for the last 12 months
+  const monthlyStats = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    const yearMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const monthLabel = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+    
+    const appData = applicationsByMonth.find(item => item._id === yearMonth);
+    const candData = candidatesByMonth.find(item => item._id === yearMonth);
+    
+    monthlyStats.push({
+      name: monthLabel,
+      applications: appData ? appData.count : 0,
+      candidates: candData ? candData.count : 0
+    });
+  }
 
   res.status(200).json({
     status: 'success',
@@ -42,10 +95,15 @@ export const getDashboardStats = catchAsync(async (req, res) => {
         totalApplications,
         todayApplications,
         placedCount,
+        unhandledContactsCount,
         placementRate:
           totalApplications > 0 ? Math.round((placedCount / totalApplications) * 100) : 0,
       },
+      charts: {
+        monthlyStats,
+      },
       recentApplications,
+      recentContacts,
     },
   });
 });

@@ -141,7 +141,7 @@ export const getJobBySlugAdmin = catchAsync(async (req, res, next) => {
 });
 
 export const getLatestJobs = catchAsync(async (req, res) => {
-  const limit = 6;
+  const limit = 7;
   const jobs = await jobService.getRecommendedJobs(req.user, limit);
 
   res.status(200).json({

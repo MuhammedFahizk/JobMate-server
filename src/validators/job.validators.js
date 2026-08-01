@@ -30,8 +30,6 @@ export const createJobRules = [
     .isIn(['full-time', 'part-time', 'internship', 'contract', 'freelance'])
     .withMessage('Invalid job type'),
 
-  body('whatsappNumber')
-    .trim().notEmpty().withMessage('WhatsApp number is required'),
 
   body('salary.min')
     .optional()

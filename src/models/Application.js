@@ -33,11 +33,6 @@ const applicationSchema = new mongoose.Schema(
       select: false,
     },
 
-    whatsappClicked: {
-      type: Boolean,
-      default: false,
-    },
-    whatsappClickedAt: Date,
   },
   {
     timestamps: true,

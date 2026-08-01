@@ -31,7 +31,7 @@ export const applyToJob = catchAsync(async (req, res, next) => {
     });
   }
 
-  // ── 3. Prevent duplicate — if already applied, return 200 so WhatsApp still opens ──
+  // ── 3. Prevent duplicate — if already applied, return 200 and return the existing record ──
   const existing = await Application.findOne({
     job: req.params.jobId,
     candidate: req.user.id,

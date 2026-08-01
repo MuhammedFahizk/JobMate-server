@@ -65,11 +65,6 @@ const jobSchema = new mongoose.Schema(
       isNegotiable: { type: Boolean, default: false },
     },
 
-    whatsappNumber: {
-      type: String,
-      required: [true, 'WhatsApp number is required for applications'],
-      trim: true,
-    },
     requiredSkills: {
       type: [String],
       default: [],
