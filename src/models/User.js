@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
 const userSchema = new mongoose.Schema(
   {
@@ -30,6 +31,14 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     passwordChangedAt: Date,
+    passwordResetToken: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpires: {
+      type: Date,
+      select: false,
+    },
 
     // NOTE: refresh token storage moved to the separate RefreshToken
     // collection (src/models/RefreshToken.js). See that file for why.
@@ -152,6 +161,24 @@ userSchema.methods.changedPasswordAfter = function (JWTTimestamp) {
     return JWTTimestamp < changedTimestamp;
   }
   return false;
+};
+
+// ── Instance method: create password reset token ──────────
+userSchema.methods.createPasswordResetToken = function () {
+  // 1. Generate a cryptographically secure random token (raw)
+  const resetToken = crypto.randomBytes(32).toString('hex');
+
+  // 2. Hash it — only the hash is stored in the DB
+  this.passwordResetToken = crypto
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+
+  // 3. Set 10-minute expiry
+  this.passwordResetExpires = Date.now() + 10 * 60 * 1000;
+
+  // 4. Return the raw token (to be sent in the email URL)
+  return resetToken;
 };
 
 const User = mongoose.model('User', userSchema);

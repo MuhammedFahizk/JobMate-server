@@ -6,6 +6,7 @@ import {
   registerRules,
   loginRules,
   forgotPasswordRules,
+  resetPasswordRules,
   updatePasswordRules,
   validate,
 } from '../validators/auth.validators.js';
@@ -16,6 +17,7 @@ const router = express.Router();
 router.post('/register', authLimiter, registerRules, validate, authController.register);
 router.post('/login', authLimiter, loginRules, validate, authController.login);
 router.post('/forgot-password', authLimiter, forgotPasswordRules, validate, authController.forgotPassword);
+router.post('/reset-password', authLimiter, resetPasswordRules, validate, authController.resetPassword);
 router.post('/refresh', refreshLimiter, authController.refresh);
 router.post('/logout', authController.logout);
 router.post('/admin/login', authLimiter, loginRules, validate, authController.adminLogin);

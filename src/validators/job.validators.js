@@ -32,11 +32,11 @@ export const createJobRules = [
 
 
   body('salary.min')
-    .optional()
+    .optional({ values: 'null' })
     .isNumeric().withMessage('Salary min must be a number'),
 
   body('salary.max')
-    .optional()
+    .optional({ values: 'null' })
     .isNumeric().withMessage('Salary max must be a number'),
 ];
 

@@ -2,6 +2,8 @@ import User from '../models/User.js';
 import RefreshToken from '../models/RefreshToken.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
+import Email from '../utils/email.js';
+import crypto from 'crypto';
 import {
   signAccessToken,
   signRefreshToken,
@@ -77,6 +79,13 @@ export const register = catchAsync(async (req, res, next) => {
 
   const newUser = await User.create({ name, email, phone, password, role: 'candidate' });
 
+  try {
+    const url = `${process.env.CLIENT_URL || 'http://localhost:3000'}/dashboard`;
+    await new Email(newUser, url).sendWelcome();
+  } catch (err) {
+    console.error('Failed to send welcome email:', err);
+  }
+
   await issueTokens(newUser, 201, req, res);
 });
 
@@ -88,6 +97,14 @@ export const login = catchAsync(async (req, res, next) => {
 
   if (!user || !(await user.correctPassword(password, user.password))) {
     return next(new AppError('Incorrect email or password.', 401));
+  }
+
+  try {
+    const ip = req.ip || req.connection?.remoteAddress;
+    const userAgent = req.headers['user-agent'];
+    await new Email(user).sendLoginAlert(ip, userAgent);
+  } catch (err) {
+    console.error('Failed to send login alert email:', err);
   }
 
   await issueTokens(user, 200, req, res);
@@ -247,20 +264,70 @@ export const adminLogin = catchAsync(async (req, res, next) => {
   await issueTokens(user, 200, req, res);
 });
 
-// ── Forgot Password ───────────────────────────────────────
+// ── Forgot Password ───────────────────────────────────────────
 export const forgotPassword = catchAsync(async (req, res, next) => {
   const { email } = req.body;
-  
-  // We don't verify if the user exists here for security reasons,
-  // we just simulate a successful request to prevent email enumeration.
-  // In a real scenario, you'd find the user, generate a reset token,
-  // store it with an expiry, and send an email.
 
-  // Simulate latency
-  await new Promise(resolve => setTimeout(resolve, 800));
+  // 1. Find the user by email — silently succeed if not found (prevents enumeration)
+  const user = await User.findOne({ email }).select('+passwordResetToken +passwordResetExpires');
+
+  if (!user) {
+    // Always respond with 200 to avoid leaking which emails are registered
+    return res.status(200).json({
+      status: 'success',
+      message: 'If an account exists for this email, we have sent password reset instructions.',
+    });
+  }
+
+  // 2. Generate raw token + store its hash on the user doc
+  const resetToken = user.createPasswordResetToken();
+  await user.save({ validateBeforeSave: false });
+
+  // 3. Build the reset URL the user will click
+  const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
+
+  // 4. Send the email — if it fails, clear the token so the user can try again
+  try {
+    await new Email(user, resetUrl).sendPasswordReset();
+  } catch (err) {
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save({ validateBeforeSave: false });
+    return next(new AppError('There was an error sending the email. Try again later!', 500));
+  }
 
   res.status(200).json({
     status: 'success',
-    message: 'If an account exists for this email address, we have sent password reset instructions.'
+    message: 'If an account exists for this email, we have sent password reset instructions.',
   });
+});
+
+// ── Reset Password ────────────────────────────────────────────
+export const resetPassword = catchAsync(async (req, res, next) => {
+  const { token, password } = req.body;
+
+  // 1. Hash the incoming raw token to compare against the DB
+  const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+  // 2. Find user where token matches AND has not expired
+  const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpires: { $gt: Date.now() },
+  }).select('+passwordResetToken +passwordResetExpires');
+
+  if (!user) {
+    return next(new AppError('Token is invalid or has expired. Please request a new reset link.', 400));
+  }
+
+  // 3. Set the new password and clear the reset token fields
+  user.password = password;
+  user.passwordResetToken = undefined;
+  user.passwordResetExpires = undefined;
+  await user.save();
+
+  // 4. Kill all existing refresh sessions so other devices are logged out
+  await RefreshToken.deleteMany({ user: user._id });
+
+  // 5. Issue new tokens — log the user in immediately
+  await issueTokens(user, 200, req, res);
 });
