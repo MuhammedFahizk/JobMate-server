@@ -25,7 +25,11 @@ const BRAND = {
   websiteUrl: process.env.WEBSITE_URL || 'https://jobmate.in',
   address: process.env.COMPANY_ADDRESS || '', // optional, good practice for deliverability/CAN-SPAM
 };
+const transporter = this.newTransport();
 
+await transporter.verify();
+
+console.log("SMTP Ready");
 export default class Email {
   constructor(user, url = '') {
     this.to = user.email;
@@ -34,19 +38,18 @@ export default class Email {
     this.from = process.env.EMAIL_FROM || `${BRAND.name} <noreply@jobmate.com>`;
   }
 
+
   newTransport() {
     return nodemailer.createTransport({
       host: 'smtp.gmail.com',
-      port: 587,
-      secure: false, // use TLS
-      requireTLS: true,
+      port: 465,
+      secure: true, // Use port 465 for secure connection, which works better with Google App Passwords
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
       },
-      tls: {
-        rejectUnauthorized: false
-      }
+      // THIS IS THE CRITICAL FIX FOR RENDER IPV6 ISSUES:
+      family: 4, // Force IPv4
     });
   }
 
@@ -227,6 +230,10 @@ export default class Email {
 
   async send(subject, textContent, htmlContent = null) {
     try {
+      const transporter = this.newTransport();
+      await transporter.verify();
+      console.log("SMTP Ready");
+
       const mailOptions = {
         from: this.from,
         to: this.to,
@@ -235,7 +242,7 @@ export default class Email {
         ...(htmlContent && { html: htmlContent }),
       };
 
-      const info = await this.newTransport().sendMail(mailOptions);
+      const info = await transporter.sendMail(mailOptions);
       if (logger && logger.info) {
         logger.info(`Email sent to ${this.to}: ${info.messageId}`);
       } else {
