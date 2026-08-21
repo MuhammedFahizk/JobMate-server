@@ -1,6 +1,11 @@
 import nodemailer from 'nodemailer';
+import dns from 'dns';
 import AppError from './AppError.js';
 import logger from './logger.js'; // Assuming winston logger exists, we'll fallback to console if not imported
+
+// FIX: Node 17+ defaults to IPv6, which causes silent timeouts on Render when connecting to Google's SMTP.
+// This forces Node to use IPv4 for DNS resolution.
+dns.setDefaultResultOrder('ipv4first');
 
 /**
  * Brand config — change these once, every email updates.
@@ -17,7 +22,7 @@ const BRAND = {
   danger: '#dc2626',
   logoUrl: process.env.EMAIL_LOGO_URL || '', // optional, falls back to text logo
   supportEmail: process.env.SUPPORT_EMAIL || 'support@jobmate.com',
-  websiteUrl: process.env.WEBSITE_URL || 'https://jobmate.com',
+  websiteUrl: process.env.WEBSITE_URL || 'https://jobmate.in',
   address: process.env.COMPANY_ADDRESS || '', // optional, good practice for deliverability/CAN-SPAM
 };
 
