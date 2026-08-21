@@ -25,11 +25,7 @@ const BRAND = {
   websiteUrl: process.env.WEBSITE_URL || 'https://jobmate.in',
   address: process.env.COMPANY_ADDRESS || '', // optional, good practice for deliverability/CAN-SPAM
 };
-const transporter = this.newTransport();
 
-await transporter.verify();
-
-console.log("SMTP Ready");
 export default class Email {
   constructor(user, url = '') {
     this.to = user.email;
