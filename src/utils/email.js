@@ -31,11 +31,17 @@ export default class Email {
 
   newTransport() {
     return nodemailer.createTransport({
-      service: process.env.SMTP_SERVICE || 'Gmail',
+      host: 'smtp.gmail.com',
+      port: 587,
+      secure: false, // use TLS
+      requireTLS: true,
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
       },
+      tls: {
+        rejectUnauthorized: false
+      }
     });
   }
 

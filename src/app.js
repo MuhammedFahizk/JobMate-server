@@ -23,6 +23,9 @@ import contactAdminRoutes from './routes/contact.admin.routes.js'
 import contactRoutes from './routes/contact.routes.js'
 const app = express();
 
+// ── Trust Proxy for Render ────────────────────────────────
+app.set('trust proxy', 1);
+
 // ── Security headers (must be first) ─────────────────────
 app.use(helmet());
 
