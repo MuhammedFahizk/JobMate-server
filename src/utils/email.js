@@ -1,11 +1,6 @@
-import nodemailer from 'nodemailer';
-import dns from 'dns';
+import { Resend } from 'resend';
 import AppError from './AppError.js';
 import logger from './logger.js'; // Assuming winston logger exists, we'll fallback to console if not imported
-
-// FIX: Node 17+ defaults to IPv6, which causes silent timeouts on Render when connecting to Google's SMTP.
-// This forces Node to use IPv4 for DNS resolution.
-dns.setDefaultResultOrder('ipv4first');
 
 /**
  * Brand config — change these once, every email updates.
@@ -27,6 +22,7 @@ const BRAND = {
 };
 
 export default class Email {
+
   constructor(user, url = '') {
     this.to = user.email;
     this.firstName = user.name ? user.name.split(' ')[0] : 'there';
@@ -34,29 +30,14 @@ export default class Email {
     this.from = process.env.EMAIL_FROM || `${BRAND.name} <noreply@jobmate.com>`;
   }
 
-
-  newTransport() {
-    return nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true, // Use port 465 for secure connection, which works better with Google App Passwords
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-      // THIS IS THE CRITICAL FIX FOR RENDER IPV6 ISSUES:
-      family: 4, // Force IPv4
-    });
-  }
-
-  /**
-   * Shared HTML shell. Every template renders its content via `bodyHtml`
-   * and gets consistent header/footer, dark-mode support, and mobile layout.
-   * Table-based layout + inline styles are used deliberately — this is what
-   * survives Outlook, Gmail, and Apple Mail without breaking.
-   */
-  layout({ preheader = '', bodyHtml = '' }) {
-    return `<!DOCTYPE html>
+/**
+ * Shared HTML shell. Every template renders its content via `bodyHtml`
+ * and gets consistent header/footer, dark-mode support, and mobile layout.
+ * Table-based layout + inline styles are used deliberately — this is what
+ * survives Outlook, Gmail, and Apple Mail without breaking.
+ */
+layout({ preheader = '', bodyHtml = '' }) {
+  return `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8" />
@@ -113,9 +94,9 @@ export default class Email {
           <tr>
             <td align="center" style="padding-bottom: 24px;">
               ${BRAND.logoUrl
-        ? `<img src="${BRAND.logoUrl}" alt="${BRAND.name}" width="140" style="display:block;" />`
-        : `<span style="font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; color: ${BRAND.color};">${BRAND.name}</span>`
-      }
+      ? `<img src="${BRAND.logoUrl}" alt="${BRAND.name}" width="140" style="display:block;" />`
+      : `<span style="font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; color: ${BRAND.color};">${BRAND.name}</span>`
+    }
             </td>
           </tr>
 
@@ -155,20 +136,20 @@ export default class Email {
   </table>
 </body>
 </html>`;
-  }
+}
 
-  // Reusable content-level pieces --------------------------------------
+// Reusable content-level pieces --------------------------------------
 
-  heading(text) {
-    return `<h1 class="text-main" style="margin: 0 0 16px; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 22px; line-height: 1.3; font-weight: 700; color: ${BRAND.text};">${text}</h1>`;
-  }
+heading(text) {
+  return `<h1 class="text-main" style="margin: 0 0 16px; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 22px; line-height: 1.3; font-weight: 700; color: ${BRAND.text};">${text}</h1>`;
+}
 
-  paragraph(text) {
-    return `<p class="text-main" style="margin: 0 0 16px; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: ${BRAND.text};">${text}</p>`;
-  }
+paragraph(text) {
+  return `<p class="text-main" style="margin: 0 0 16px; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: ${BRAND.text};">${text}</p>`;
+}
 
-  button(label, url) {
-    return `
+button(label, url) {
+  return `
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 28px 0;">
         <tr>
           <td align="center" style="border-radius: 8px;" bgcolor="${BRAND.color}">
@@ -179,26 +160,26 @@ export default class Email {
           </td>
         </tr>
       </table>`;
-  }
+}
 
-  fallbackLink(url) {
-    return `
+fallbackLink(url) {
+  return `
       <p class="text-muted" style="margin: 0 0 4px; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 13px; color: ${BRAND.muted};">
         Or copy and paste this link into your browser:
       </p>
       <p style="margin: 0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 13px; word-break: break-all;">
         <a href="${url}" style="color:${BRAND.color};">${url}</a>
       </p>`;
-  }
+}
 
-  banner(text, tone = 'info') {
-    const palette = {
-      info: { bg: '#eef2ff', border: '#c7d2fe', color: BRAND.colorDark },
-      warning: { bg: '#fffbeb', border: '#fde68a', color: '#b45309' },
-      danger: { bg: '#fef2f2', border: '#fecaca', color: BRAND.danger },
-    }[tone];
+banner(text, tone = 'info') {
+  const palette = {
+    info: { bg: '#eef2ff', border: '#c7d2fe', color: BRAND.colorDark },
+    warning: { bg: '#fffbeb', border: '#fde68a', color: '#b45309' },
+    danger: { bg: '#fef2f2', border: '#fecaca', color: BRAND.danger },
+  }[tone];
 
-    return `
+  return `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 4px 0 24px;">
         <tr>
           <td style="background-color:${palette.bg}; border: 1px solid ${palette.border}; border-radius: 8px; padding: 12px 16px;">
@@ -208,43 +189,44 @@ export default class Email {
           </td>
         </tr>
       </table>`;
-  }
+}
 
-  divider() {
-    return `<hr class="border-soft" style="border: none; border-top: 1px solid ${BRAND.border}; margin: 24px 0;" />`;
-  }
+divider() {
+  return `<hr class="border-soft" style="border: none; border-top: 1px solid ${BRAND.border}; margin: 24px 0;" />`;
+}
 
-  detailRow(label, value) {
-    return `
+detailRow(label, value) {
+  return `
       <tr>
         <td style="padding: 6px 0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 13px; color: ${BRAND.muted}; width: 140px;">${label}</td>
         <td style="padding: 6px 0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 13px; color: ${BRAND.text}; font-weight: 600;">${value}</td>
       </tr>`;
-  }
+}
 
   // Sending ---------------------------------------------------------------
 
   async send(subject, textContent, htmlContent = null) {
     try {
-      const transporter = this.newTransport();
-      await transporter.verify();
-      console.log("SMTP Ready");
+      const resend = new Resend(process.env.RESEND_API_KEY);
 
-      const mailOptions = {
+      const { data, error } = await resend.emails.send({
         from: this.from,
         to: this.to,
         subject,
         text: textContent,
         ...(htmlContent && { html: htmlContent }),
-      };
+      });
 
-      const info = await transporter.sendMail(mailOptions);
-      if (logger && logger.info) {
-        logger.info(`Email sent to ${this.to}: ${info.messageId}`);
-      } else {
-        console.log(`Email sent to ${this.to}: ${info.messageId}`);
+      if (error) {
+        throw new Error(error.message);
       }
-      return info;
+
+      if (logger && logger.info) {
+        logger.info(`Email sent to ${this.to}: ${data.id}`);
+      } else {
+        console.log(`Email sent to ${this.to}: ${data.id}`);
+      }
+      return data;
     } catch (error) {
       if (logger && logger.error) {
         logger.error('Error sending email', { error: error.message, stack: error.stack });
@@ -258,27 +240,27 @@ export default class Email {
   // Templates ---------------------------------------------------------------
 
   async sendWelcome() {
-    const text = `Welcome to ${BRAND.name}, ${this.firstName}!\n\nWe're glad to have you on board. You can now start applying to jobs and managing your profile.\n\nGet started: ${this.url}`;
+  const text = `Welcome to ${BRAND.name}, ${this.firstName}!\n\nWe're glad to have you on board. You can now start applying to jobs and managing your profile.\n\nGet started: ${this.url}`;
 
-    const body = `
+  const body = `
       ${this.heading(`Welcome, ${this.firstName} 👋`)}
       ${this.paragraph(`We're glad to have you on board at ${BRAND.name}. Your account is ready — you can start applying to jobs and building out your profile right away.`)}
       ${this.button('Get Started', this.url)}
       ${this.fallbackLink(this.url)}
     `;
 
-    const html = this.layout({
-      preheader: `Your ${BRAND.name} account is ready to go.`,
-      bodyHtml: body,
-    });
+  const html = this.layout({
+    preheader: `Your ${BRAND.name} account is ready to go.`,
+    bodyHtml: body,
+  });
 
-    await this.send(`Welcome to ${BRAND.name}!`, text, html);
-  }
+  await this.send(`Welcome to ${BRAND.name}!`, text, html);
+}
 
   async sendPasswordReset() {
-    const text = `Hi ${this.firstName},\n\nYou requested a password reset. Use the link below to reset your password. This link is valid for 10 minutes.\n\n${this.url}\n\nIf you didn't request this, you can safely ignore this email — your password won't be changed.`;
+  const text = `Hi ${this.firstName},\n\nYou requested a password reset. Use the link below to reset your password. This link is valid for 10 minutes.\n\n${this.url}\n\nIf you didn't request this, you can safely ignore this email — your password won't be changed.`;
 
-    const body = `
+  const body = `
       ${this.heading('Reset your password')}
       ${this.paragraph(`Hi ${this.firstName}, we received a request to reset the password for your ${BRAND.name} account.`)}
       ${this.button('Reset Password', this.url)}
@@ -287,18 +269,18 @@ export default class Email {
       ${this.banner('This link expires in 10 minutes. If you didn\'t request a password reset, you can safely ignore this email.', 'warning')}
     `;
 
-    const html = this.layout({
-      preheader: 'Reset your password — this link expires in 10 minutes.',
-      bodyHtml: body,
-    });
+  const html = this.layout({
+    preheader: 'Reset your password — this link expires in 10 minutes.',
+    bodyHtml: body,
+  });
 
-    await this.send('Reset your password (valid for 10 minutes)', text, html);
-  }
+  await this.send('Reset your password (valid for 10 minutes)', text, html);
+}
 
   async sendLoginAlert(ip, userAgent) {
-    const text = `Hi ${this.firstName},\n\nA new login to your ${BRAND.name} account was detected.\n\nIP Address: ${ip || 'Unknown'}\nDevice/Browser: ${userAgent || 'Unknown'}\n\nIf this was you, no action is needed. If you didn't log in, please reset your password immediately.`;
+  const text = `Hi ${this.firstName},\n\nA new login to your ${BRAND.name} account was detected.\n\nIP Address: ${ip || 'Unknown'}\nDevice/Browser: ${userAgent || 'Unknown'}\n\nIf this was you, no action is needed. If you didn't log in, please reset your password immediately.`;
 
-    const body = `
+  const body = `
       ${this.heading('New login detected')}
       ${this.paragraph(`Hi ${this.firstName}, we noticed a new login to your ${BRAND.name} account.`)}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 8px 0 24px;">
@@ -311,11 +293,11 @@ export default class Email {
       ${this.button('Secure My Account', `${BRAND.websiteUrl}/account/security`)}
     `;
 
-    const html = this.layout({
-      preheader: 'We noticed a new login to your account.',
-      bodyHtml: body,
-    });
+  const html = this.layout({
+    preheader: 'We noticed a new login to your account.',
+    bodyHtml: body,
+  });
 
-    await this.send('Security alert: new login to your account', text, html);
-  }
+  await this.send('Security alert: new login to your account', text, html);
+}
 }
