@@ -81,9 +81,11 @@ export const register = catchAsync(async (req, res, next) => {
 
   try {
     const url = `${process.env.CLIENT_URL || 'http://localhost:3000'}/dashboard`;
-    await new Email(newUser, url).sendWelcome();
+    new Email(newUser, url).sendWelcome().catch(err => {
+      console.error('Failed to send welcome email:', err);
+    });
   } catch (err) {
-    console.error('Failed to send welcome email:', err);
+    console.error('Error initiating welcome email:', err);
   }
 
   await issueTokens(newUser, 201, req, res);
@@ -102,9 +104,11 @@ export const login = catchAsync(async (req, res, next) => {
   try {
     const ip = req.ip || req.connection?.remoteAddress;
     const userAgent = req.headers['user-agent'];
-    await new Email(user).sendLoginAlert(ip, userAgent);
+    new Email(user).sendLoginAlert(ip, userAgent).catch(err => {
+      console.error('Failed to send login alert email:', err);
+    });
   } catch (err) {
-    console.error('Failed to send login alert email:', err);
+    console.error('Error initiating login alert email:', err);
   }
 
   await issueTokens(user, 200, req, res);
@@ -286,15 +290,13 @@ export const forgotPassword = catchAsync(async (req, res, next) => {
   // 3. Build the reset URL the user will click
   const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
 
-  // 4. Send the email — if it fails, clear the token so the user can try again
-  try {
-    await new Email(user, resetUrl).sendPasswordReset();
-  } catch (err) {
+  // 4. Send the email — fire and forget, if it fails, clear the token so the user can try again
+  new Email(user, resetUrl).sendPasswordReset().catch(async (err) => {
+    console.error('Failed to send password reset email:', err);
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
-    await user.save({ validateBeforeSave: false });
-    return next(new AppError('There was an error sending the email. Try again later!', 500));
-  }
+    await user.save({ validateBeforeSave: false }).catch(e => console.error('Error clearing reset token:', e));
+  });
 
   res.status(200).json({
     status: 'success',
